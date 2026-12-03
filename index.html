@@ -6,7 +6,7 @@
     <title>Agent Warren</title>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
     <script id="tailwind-config">
         tailwind.config = {
@@ -63,9 +63,12 @@
                         "on-surface": "#1b1c1c"
                     },
                     fontFamily: {
-                        "headline": ["Inter"],
-                        "body": ["Inter"],
-                        "label": ["Inter"]
+                        "headline": ["Plus Jakarta Sans", "sans-serif"],
+                        "body": ["Plus Jakarta Sans", "sans-serif"],
+                        "label": ["Plus Jakarta Sans", "sans-serif"],
+                        "sans": ["Plus Jakarta Sans", "sans-serif"],
+                        "serif": ["Plus Jakarta Sans", "sans-serif"],
+                        "mono": ["Plus Jakarta Sans", "sans-serif"]
                     },
                     borderRadius: { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "9999px" },
                 },
@@ -78,14 +81,49 @@
             vertical-align: middle;
         }
 
-        body { font-family: 'Inter', sans-serif; background-color: #fbf9f8; }
+        body, pre, .font-mono { font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background-color: #fbf9f8; }
+        .font-bold, .font-black { font-weight: 600; }
+
+        :root {
+            --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        .focus-border {
+            transition: border-color 150ms ease;
+        }
+        .hover-fill {
+            transition: background-color 150ms ease;
+        }
+        #send-button {
+            transition: transform 160ms var(--ease-out);
+        }
+        #send-button:active {
+            transform: scale(0.97);
+        }
+
+        .chat-enter {
+            opacity: 1;
+            transition: opacity 150ms var(--ease-out);
+        }
+        @starting-style {
+            .chat-enter { opacity: 0; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #send-button,
+            #send-button:active {
+                transition: none;
+                transform: none;
+            }
+        }
 
         .scrollbar-hide::-webkit-scrollbar { display: none; }
         .scrollbar-hide { -ms-overflow-style: none; }
         
         .markdown-container h1, .markdown-container h2, .markdown-container h3 {
             color: inherit;
-            font-weight: 900;
+            font-weight: 500;
             letter-spacing: -0.025em;
             margin-top: 1.5em;
             margin-bottom: 0.75em;
@@ -97,7 +135,7 @@
         .markdown-container ul { list-style-type: disc; margin-left: 1.5rem; margin-bottom: 1rem; }
         .markdown-container ol { list-style-type: decimal; margin-left: 1.5rem; margin-bottom: 1rem; }
         .markdown-container li { margin-bottom: 0.5rem; }
-        .markdown-container strong { color: inherit; font-weight: 700; }
+        .markdown-container strong { color: inherit; font-weight: 500; }
         .markdown-container a { color: #00113a; text-decoration: underline; }
 
         .chat-box-user,
@@ -119,74 +157,51 @@
 </head>
 
 <body class="text-on-surface overflow-hidden bg-background">
-    <header class="bg-white/80 backdrop-blur-md dark:bg-primary/90 docked full-width top-0 z-50 flex justify-between items-center w-full px-8 py-3.5 border-b border-outline-variant/30 fixed rounded-b-2xl">
-        <div class="flex items-center gap-12">
-            <div class="flex items-center gap-2">
-                <span class="text-lg font-black text-primary dark:text-white uppercase tracking-tighter">Financial Agentic AI</span>
-            </div>
-        </div>
-    </header>
-
-    <div class="grid h-screen grid-cols-[65fr_35fr] overflow-hidden pt-[61px]">
+    <div class="grid h-screen grid-cols-[65fr_35fr] overflow-hidden">
         <main class="flex min-h-0 min-w-0 flex-col relative bg-background overflow-hidden">
             <!-- Chat area -->
-            <div id="chat-scroll-container" class="flex-1 overflow-y-auto scrollbar-hide px-6 py-10">
-                <div id="chat-history" class="max-w-[57.6rem] mx-auto space-y-16">
-                    <div class="flex gap-6 items-start">
-                        <div class="w-10 h-10 flex-shrink-0 bg-secondary text-white flex items-center justify-center shadow-lg shadow-secondary/20 rounded-full">
-                            <span class="material-symbols-outlined text-[20px]">smart_toy</span>
-                        </div>
-                        <div class="flex-1 space-y-4">
-                            <div class="flex items-baseline gap-3 mb-3">
-                                <h4 class="text-xs font-black uppercase tracking-widest text-secondary">Warren</h4>
-                            </div>
-                            <p class="chat-box-report w-fit max-w-full break-words leading-relaxed text-base rounded-xl px-5 py-4">
-                                Enter a ticker symbol and your query below to generate a comprehensive research report.
-                            </p>
-                        </div>
+            <div id="chat-scroll-container" class="flex-1 overflow-y-auto scrollbar-hide px-3 py-8">
+                <div id="chat-history" class="mx-auto w-[90%] space-y-8">
+                    <div id="empty-chat">
+                    <div id="prompt-examples" class="flex flex-col items-start gap-6">
+                        <button type="button" class="chat-box-user w-fit max-w-full border-0 bg-white text-left text-base font-medium leading-relaxed shadow-none rounded-xl px-5 py-4" data-ticker="NVDA" data-query="What it does?">NVDA: What it does?</button>
+                        <button type="button" class="chat-box-user w-fit max-w-full border-0 bg-white text-left text-base font-medium leading-relaxed shadow-none rounded-xl px-5 py-4" data-ticker="" data-query="2024 Q3 filing and how it compares to most recent quarter results?">2024 Q3 filing and how it compares to most recent quarter results?</button>
+                        <button type="button" class="chat-box-user w-fit max-w-full border-0 bg-white text-left text-base font-medium leading-relaxed shadow-none rounded-xl px-5 py-4" data-ticker="" data-query="Analysts view and future outlook of Mining sector.">Analysts view and future outlook of Mining sector.</button>
+                    </div>
                     </div>
                 </div>
             </div>
 
             <!-- Input area -->
-            <div class="p-8 border-t border-outline-variant/20 bg-background rounded-t-2xl">
-                <div class="max-w-[57.6rem] mx-auto">
-                    <div class="relative border border-outline-variant/40 shadow-sm focus-within:border-primary transition-all bg-surface-container-low flex flex-col rounded-2xl">
-                        
-                        <!-- Ticker input + suggestions -->
-                        <div class="relative">
-                            <input 
-                                type="text" 
-                                id="ticker-input" 
-                                autocomplete="off"
-                                class="w-full bg-transparent border-b border-outline-variant/30 focus:ring-0 px-6 py-3 text-sm font-black text-primary placeholder:text-outline/60 uppercase tracking-widest" 
-                                placeholder="Ticker Symbol (e.g. NVDA, AAPL)" 
-                            />
-                            <ul id="search-suggestions" 
-                                class="absolute z-50 left-0 right-0 bottom-full mb-1 bg-white border border-outline-variant/30 shadow-lg hidden max-h-60 overflow-y-auto overscroll-contain rounded-xl">
-                            </ul>
-                        </div>
-                        
-                        <!-- Query box -->
-                        <textarea 
-                            id="chat-input" 
-                            class="w-full bg-transparent border-none focus:ring-0 px-6 py-5 pr-40 text-sm font-medium text-primary placeholder:text-outline/60 resize-none h-[80px]" 
-                            placeholder="What do you want to know? (e.g. Is Apple cash-flow positive?)"
-                        ></textarea>
-                        
-                        <div class="absolute right-4 bottom-4 flex items-center gap-3">
-                            <button id="send-button" class="bg-primary hover:bg-[#002366] text-white px-6 py-2.5 flex items-center gap-2.5 text-xs font-black uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-primary/20 rounded-xl">
-                                <span>Execute</span>
-                                <span class="material-symbols-outlined text-sm">send</span>
-                            </button>
-                        </div>
+            <div class="border-t border-outline-variant/20 bg-background px-6 py-6">
+                <div class="grid grid-cols-[3fr_6fr_1fr] items-stretch gap-3">
+                    <div class="relative min-w-0">
+                        <input
+                            type="text"
+                            id="ticker-input"
+                            autocomplete="off"
+                            class="focus-border h-20 w-full rounded-2xl border border-outline-variant/40 bg-surface-container-low px-4 text-base font-medium text-primary placeholder:text-outline/60 focus:border-primary focus:ring-0"
+                            placeholder="Ticker"
+                        />
+                        <ul id="search-suggestions"
+                            class="absolute z-50 left-0 right-0 bottom-full mb-1 hidden max-h-60 overflow-y-auto overscroll-contain rounded-xl border border-outline-variant/30 bg-white shadow-lg">
+                        </ul>
                     </div>
-                    <div class="mt-4 flex justify-between items-center px-1">
-                        <div class="flex gap-6">
-                            <div class="flex items-center gap-2 text-[10px] font-black text-outline uppercase tracking-wider bg-surface-container-low rounded-full px-3 py-2">
-                                <span class="w-1.5 h-1.5 rounded-full bg-secondary"></span> API Status: Connected
-                            </div>
-                        </div>
+                    <div class="relative min-w-0">
+                        <textarea
+                            id="chat-input"
+                            rows="1"
+                            class="focus-border h-20 w-full resize-none rounded-2xl border border-outline-variant/40 bg-surface-container-low py-6 pl-4 pr-20 text-base font-medium leading-relaxed text-primary placeholder:text-outline/60 focus:border-primary focus:ring-0"
+                            placeholder="What do you want to know?"
+                        ></textarea>
+                        <button id="send-button" type="button" aria-label="Execute" class="absolute right-3 top-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-primary bg-primary text-white hover:bg-[#002366]">
+                            <span class="material-symbols-outlined text-[26px]">send</span>
+                        </button>
+                    </div>
+                    <div class="flex min-w-0 items-center">
+                        <button id="clear-chat" type="button" class="focus-border h-20 w-full rounded-2xl border border-outline-variant/40 bg-surface-container-low px-2 text-xs font-medium text-outline hover:bg-white hover:text-primary">
+                            Clear Chat
+                        </button>
                     </div>
                 </div>
             </div>
@@ -215,7 +230,23 @@
         const chatInput = document.getElementById('chat-input');
         const tickerInput = document.getElementById('ticker-input');
         const sendButton = document.getElementById('send-button');
+        const clearChatButton = document.getElementById('clear-chat');
         const suggestionsBox = document.getElementById('search-suggestions');
+        const emptyChatHtml = chatHistory.innerHTML;
+
+        function bindPromptExamples() {
+            document.querySelectorAll('#prompt-examples button').forEach((button) => {
+                button.addEventListener('click', () => {
+                    const ticker = button.dataset.ticker || '';
+                    tickerInput.value = ticker;
+                    if (ticker) tickerInput.dataset.symbol = ticker;
+                    else delete tickerInput.dataset.symbol;
+                    chatInput.value = button.dataset.query || '';
+                    chatInput.focus();
+                });
+            });
+        }
+        bindPromptExamples();
 
         let debounceTimer;
 
@@ -246,7 +277,7 @@
 
                         result.data.slice(0, 15).forEach(item => {
                             const li = document.createElement('li');
-                            li.className = 'px-4 py-3 text-xs font-bold text-primary hover:bg-surface-container-low cursor-pointer border-b border-outline-variant/10 last:border-0 transition-colors flex justify-between items-center gap-3 rounded-lg';
+                            li.className = 'px-4 py-3 text-xs font-bold text-primary hover:bg-surface-container-low cursor-pointer border-b border-outline-variant/10 last:border-0 flex justify-between items-center gap-3 rounded-lg';
 
                             li.innerHTML = `
                                 <span class="font-black tracking-widest">${item.symbol}</span>
@@ -287,21 +318,29 @@
             FinancialStmtAgent: 'FinancialStmtAgent',
             OutlookAgent: 'OutlookAgent',
             SectorAgent: 'SectorAgent',
+            SECFilingsAgent: 'SECFilingsAgent',
+            GeneralAgent: 'GeneralAgent',
             controller: 'Report'
         };
         const agentDetails = {
             supervisor: 'Chooses agents',
             NewsAgent: 'Tavily news',
-            FinancialStmtAgent: 'yfinance statements',
+            FinancialStmtAgent: 'Statements and EDGAR',
             OutlookAgent: 'yfinance outlook',
             SectorAgent: 'Tavily sector news',
+            SECFilingsAgent: 'SEC EDGAR filings',
+            GeneralAgent: 'Company overview',
             controller: 'Summarize evidence'
         };
+
+        function runLabel(ticker, status) {
+            return ticker ? `${ticker} · ${status}` : status;
+        }
 
         function resetProcess(ticker) {
             processCards.clear();
             processFeed.replaceChildren();
-            processSubtitle.textContent = `${ticker} · waiting for the supervisor`;
+            processSubtitle.textContent = runLabel(ticker, 'waiting for the supervisor');
             const waiting = document.createElement('p');
             waiting.id = 'process-waiting';
             waiting.className = 'rounded-xl bg-white px-4 py-3 text-sm font-medium text-on-surface-variant';
@@ -323,7 +362,7 @@
             const labels = { queued: 'Queued', running: 'Running', done: 'Done', error: 'Error' };
             badge.textContent = labels[status] || status;
             badge.className = 'text-xs font-black uppercase tracking-wider';
-            if (status === 'running') badge.classList.add('animate-pulse', 'text-secondary');
+            if (status === 'running') badge.classList.add('text-secondary');
             else if (status === 'done') badge.classList.add('text-secondary');
             else if (status === 'error') badge.classList.add('text-error');
             else badge.classList.add('text-outline');
@@ -408,7 +447,8 @@
                     ? 'shrink-0 font-black text-secondary'
                     : 'shrink-0 text-outline';
                 const value = Number(row.score);
-                score.textContent = `${Number.isFinite(value) ? value.toFixed(2) : '—'} · ${row.selected ? 'selected' : 'skipped'}`;
+                const tag = row.fallback ? 'fallback' : (row.selected ? 'selected' : 'skipped');
+                score.textContent = `${Number.isFinite(value) ? value.toFixed(2) : '—'} · ${tag}`;
                 item.append(name, score);
                 list.appendChild(item);
             });
@@ -450,6 +490,48 @@
             stickToBottom(log);
         }
 
+        function appendFilings(log, filings) {
+            if (!Array.isArray(filings) || filings.length === 0) {
+                appendNote(log, 'No SEC filings returned.');
+                return;
+            }
+            filings.forEach((item, index) => {
+                const article = document.createElement('article');
+                article.className = 'mt-2 rounded-lg border border-outline-variant/30 bg-surface-container-low px-2.5 py-2';
+                const title = document.createElement('p');
+                title.className = 'text-[13px] font-bold text-primary';
+                title.textContent = `${index + 1}. ${item.type || 'Filing'} · ${item.title || 'Untitled'}`;
+                const meta = document.createElement('p');
+                meta.className = 'mt-1 text-xs text-outline';
+                meta.textContent = item.date || 'date unknown';
+                article.append(title, meta);
+                if (typeof item.edgarUrl === 'string' && /^https?:\/\//i.test(item.edgarUrl)) {
+                    const link = document.createElement('a');
+                    link.className = 'mt-1 block truncate text-xs text-secondary underline';
+                    link.href = item.edgarUrl;
+                    link.target = '_blank';
+                    link.rel = 'noopener noreferrer';
+                    link.textContent = item.edgarUrl;
+                    article.appendChild(link);
+                }
+                if (Array.isArray(item.exhibits)) {
+                    item.exhibits.forEach((exhibit) => {
+                        const url = exhibit && exhibit.url;
+                        if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return;
+                        const exhibitLink = document.createElement('a');
+                        exhibitLink.className = 'mt-1 block truncate text-xs text-secondary underline';
+                        exhibitLink.href = url;
+                        exhibitLink.target = '_blank';
+                        exhibitLink.rel = 'noopener noreferrer';
+                        exhibitLink.textContent = `${exhibit.type || 'Exhibit'}: ${url}`;
+                        article.appendChild(exhibitLink);
+                    });
+                }
+                log.appendChild(article);
+            });
+            stickToBottom(log);
+        }
+
         function orderCards(names) {
             names.forEach((name) => {
                 const card = processCards.get(name);
@@ -479,6 +561,9 @@
                 if (message.message) appendNote(log, message.message);
                 if (Array.isArray(message.probabilities)) {
                     appendScoreList(log, message.probabilities, message.threshold, 'Agents');
+                    if (message.fallback) {
+                        appendNote(log, 'GeneralAgent is answering because no specialist cleared the threshold.');
+                    }
                     const selected = Array.isArray(message.selected) ? message.selected : [];
                     selected.forEach((name) => ensureCard(name, 'queued'));
                     orderCards(['supervisor', ...selected]);
@@ -500,6 +585,9 @@
                 if (message.source === 'tavily') {
                     appendNote(log, message.title || 'Tavily response');
                     appendTavily(log, message.results);
+                } else if (message.source === 'sec') {
+                    appendNote(log, message.title || 'SEC filings');
+                    appendFilings(log, message.filings);
                 } else {
                     appendPre(log, message.title || 'Response', message.body || '');
                 }
@@ -514,28 +602,25 @@
 
         function scrollToBottom() {
             setTimeout(() => {
-                scrollContainer.scrollTo({
-                    top: scrollContainer.scrollHeight,
-                    behavior: 'smooth'
-                });
+                scrollContainer.scrollTop = scrollContainer.scrollHeight;
             }, 50);
         }
 
-        function appendUserMessage(ticker, query) {
-            const timeString = new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' });
-            
+        function escapeHtml(value) {
+            return value.replace(/[&<>"']/g, (ch) => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[ch]));
+        }
+
+        function appendUserMessage(query) {
             const userHtml = `
-                <div class="flex gap-6 items-start group">
-                    <div class="w-10 h-10 flex-shrink-0 bg-primary-container text-primary-fixed flex items-center justify-center font-black text-xs shadow-sm rounded-full">
-                        You
-                    </div>
-                    <div class="flex-1 pt-1.5">
-                        <div class="flex items-baseline gap-3 mb-2">
-                            <h4 class="text-xs font-black uppercase tracking-widest text-primary">Inquiry: ${ticker}</h4>
-                            <span class="text-[10px] text-outline font-medium uppercase tracking-tighter">${timeString}</span>
-                        </div>
-                        <p class="chat-box-user w-fit max-w-full break-words font-medium leading-relaxed text-lg whitespace-pre-wrap rounded-xl px-5 py-4">${query}</p>
-                    </div>
+                <div class="chat-enter flex items-start gap-4">
+                    <div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary-container text-xs font-black text-primary-fixed shadow-sm">You</div>
+                    <p class="chat-box-user w-fit max-w-full break-words whitespace-pre-wrap rounded-xl px-5 py-4 text-base font-medium leading-relaxed">${escapeHtml(query)}</p>
                 </div>
             `;
             chatHistory.insertAdjacentHTML('beforeend', userHtml);
@@ -549,29 +634,22 @@
             const timeString = new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' });
 
             const aiHtml = `
-                <div class="flex gap-6 items-start" id="${messageId}">
-                    <div class="w-10 h-10 flex-shrink-0 bg-secondary text-white flex items-center justify-center shadow-lg shadow-secondary/20 rounded-full">
-                        <span class="material-symbols-outlined text-[20px]">smart_toy</span>
+                <div class="chat-enter w-full space-y-3" id="${messageId}">
+                    <div class="flex items-baseline justify-between gap-3">
+                        <h4 class="text-base font-medium leading-relaxed text-primary">Analysis Report</h4>
+                        <span id="${timeId}" class="text-base font-medium leading-relaxed text-primary">${timeString} • Processing...</span>
                     </div>
-                    <div class="flex-1 space-y-4">
-                        <div class="flex items-baseline gap-3 mb-3">
-                            <h4 class="text-xs font-black uppercase tracking-widest text-secondary">Analysis Report</h4>
-                            <span id="${timeId}" class="text-[10px] text-outline font-medium uppercase tracking-tighter">
-                                ${timeString} • Processing...
-                            </span>
-                        </div>
-                        <div class="chat-box-report w-fit max-w-full break-words leading-relaxed text-base markdown-container rounded-xl px-5 py-4" id="${contentId}">
-                            <p class="animate-pulse font-bold">Gathering data from specialized agents...</p>
-                        </div>
-                        <div id="agents-${messageId}" class="text-xs text-outline" aria-live="polite">
-                            Selecting research agents...
-                        </div>
-                        <div class="hidden items-center gap-3 text-xs font-bold text-secondary" id="phase-${messageId}" aria-live="polite">
-                            <span id="phase-label-${messageId}"></span>
-                            <button id="download-${messageId}" type="button" class="hidden rounded-lg bg-primary px-3 py-2 text-[10px] font-black uppercase tracking-wider text-white transition-colors hover:bg-[#002366]">
-                                Download report
-                            </button>
-                        </div>
+                    <div class="chat-box-report w-full break-words rounded-xl px-5 py-4 text-base font-medium leading-relaxed markdown-container" id="${contentId}">
+                        <p class="font-medium">Gathering data from specialized agents...</p>
+                    </div>
+                    <div id="agents-${messageId}" class="text-base font-medium leading-relaxed text-primary" aria-live="polite">
+                        Selecting research agents...
+                    </div>
+                    <div class="hidden items-center gap-3 text-base font-medium leading-relaxed text-primary" id="phase-${messageId}" aria-live="polite">
+                        <span id="phase-label-${messageId}"></span>
+                        <button id="download-${messageId}" type="button" class="hover-fill hidden rounded-lg bg-primary px-3 py-2 text-base font-medium leading-relaxed text-white hover:bg-[#002366]">
+                            Download report
+                        </button>
                     </div>
                 </div>
             `;
@@ -608,10 +686,12 @@
             const ticker = tickerInput.dataset.symbol || getTickerSymbol();
             const query = chatInput.value.trim();
 
-            if (!ticker || !query) {
-                alert("Please enter both a ticker and a query.");
+            if (!query) {
+                alert("Please enter a query.");
                 return;
             }
+
+            document.getElementById('empty-chat')?.remove();
 
             if (activeRun) {
                 activeRun.stopped = true;
@@ -624,7 +704,7 @@
 
             chatInput.value = '';
             resetProcess(ticker);
-            appendUserMessage(ticker, query);
+            appendUserMessage(query);
 
             const startTime = performance.now();
             const { contentId, timeId, agentsId, phaseId, phaseLabelId, downloadId } = appendLoadingMessage();
@@ -666,7 +746,7 @@
                     const log = cardLog('supervisor');
                     setCardStatus(processCards.get('supervisor'), 'error');
                     appendNote(log, response.detail || 'The request failed.');
-                    processSubtitle.textContent = `${ticker} · failed`;
+                    processSubtitle.textContent = runLabel(ticker, 'failed');
                     return;
                 }
 
@@ -700,9 +780,9 @@
                             handleTrace(message, agentsContainer);
                             if (message.agent === 'controller' && message.status === 'started') {
                                 showReportPhase(phaseLabel, phaseContainer, 'Generating report...');
-                                processSubtitle.textContent = `${ticker} · writing the report`;
+                                processSubtitle.textContent = runLabel(ticker, 'writing the report');
                             } else if (message.agent === 'controller' && message.status === 'completed') {
-                                processSubtitle.textContent = `${ticker} · report ready`;
+                                processSubtitle.textContent = runLabel(ticker, 'report ready');
                             }
                         } else if (message.type === 'error') {
                             streamError = message.detail;
@@ -712,7 +792,7 @@
                                 ? `Agents used: ${names.join(', ')}`
                                 : 'No specialist agents were selected.';
                             showReportPhase(phaseLabel, phaseContainer, 'Report generated.');
-                            processSubtitle.textContent = `${ticker} · finished`;
+                            processSubtitle.textContent = runLabel(ticker, 'finished');
                             if (reportText.trim()) {
                                 downloadButton.classList.remove('hidden');
                                 downloadButton.addEventListener('click', () => {
@@ -739,7 +819,7 @@
                     contentContainer.textContent = `Error: ${streamError}`;
                     contentContainer.classList.add('is-error', 'font-bold');
                     showReportPhase(phaseLabel, phaseContainer, 'Report generation failed.');
-                    processSubtitle.textContent = `${ticker} · failed`;
+                    processSubtitle.textContent = runLabel(ticker, 'failed');
                 }
             } catch (err) {
                 if (run.stopped || err.name === 'AbortError') return;
@@ -747,7 +827,7 @@
                 timeContainer.textContent = `${elapsed}s • Failed`;
                 contentContainer.classList.add('is-error', 'font-bold');
                 contentContainer.textContent = 'Connection error. Make sure the FastAPI server is running on port 8000.';
-                processSubtitle.textContent = `${ticker} · failed`;
+                processSubtitle.textContent = runLabel(ticker, 'failed');
             }
 
             scrollToBottom();
@@ -767,6 +847,25 @@
                 suggestionsBox.classList.add('hidden');
                 chatInput.focus();
             }
+        });
+
+        const emptyProcessHtml = processFeed.innerHTML;
+        const emptyProcessSubtitle = processSubtitle.textContent;
+        clearChatButton.addEventListener('click', () => {
+            if (activeRun) {
+                activeRun.stopped = true;
+                activeRun.abort.abort();
+                activeRun = null;
+            }
+            chatHistory.innerHTML = emptyChatHtml;
+            bindPromptExamples();
+            processCards.clear();
+            processFeed.innerHTML = emptyProcessHtml;
+            processSubtitle.textContent = emptyProcessSubtitle;
+            chatInput.value = '';
+            tickerInput.value = '';
+            delete tickerInput.dataset.symbol;
+            suggestionsBox.classList.add('hidden');
         });
       });
     </script>

@@ -18,6 +18,7 @@ from rich.markdown import Markdown
 from dotenv import load_dotenv
 from pydantic import BaseModel
 import logging
+from sec_edgar import edgar_groups, fetch_statement_facts, statement_freq
 load_dotenv()
 print("Import successfull!!!")
 
@@ -26,9 +27,21 @@ AGENT_NAMES = {
     "need_fin_stmt": "FinancialStmtAgent",
     "need_outlook": "OutlookAgent",
     "need_sector": "SectorAgent",
+    "need_general": "GeneralAgent",
 }
 ROUTING_THRESHOLD = 0.53
 TOOL_THRESHOLD = 0.65
+PROFILE_FIELDS = (
+    "longName",
+    "sector",
+    "industry",
+    "website",
+    "country",
+    "city",
+    "state",
+    "fullTimeEmployees",
+    "longBusinessSummary",
+)
 
 
 def extract_text_content(content: Any) -> str:
@@ -88,6 +101,54 @@ def format_tool_result(value: Any) -> str:
         return str(value)
 
 
+STATEMENT_FREQ_METHODS = {
+    "get_income_stmt",
+    "get_balance_sheet",
+    "get_cashflow",
+    "get_earnings",
+}
+
+
+def route_agents(agents_prob: dict) -> tuple[list[str], list[dict], bool]:
+    """Pick specialists by score. SEC facts are fetched inside FinancialStmtAgent."""
+    probabilities = []
+    agents_needed = []
+    for name, prob in agents_prob.items():
+        agent_name = AGENT_NAMES.get(name)
+        if agent_name is None:
+            continue
+        score = float(prob)
+        selected = score >= ROUTING_THRESHOLD
+        if selected:
+            agents_needed.append(agent_name)
+        probabilities.append({
+            "agent": agent_name,
+            "score": score,
+            "selected": selected,
+        })
+
+    used_fallback = False
+    if not agents_needed:
+        used_fallback = True
+        agents_needed.append("GeneralAgent")
+        marked = False
+        for row in probabilities:
+            if row["agent"] == "GeneralAgent":
+                row["selected"] = True
+                row["fallback"] = True
+                marked = True
+        if not marked:
+            probabilities.append({
+                "agent": "GeneralAgent",
+                "score": 0.0,
+                "selected": True,
+                "fallback": True,
+            })
+        if "need_general" not in agents_prob:
+            agents_prob["need_general"] = 0.0
+    return agents_needed, probabilities, used_fallback
+
+
 def tavily_results(response: Any) -> list[dict[str, Any]]:
     results = response.get("results", []) if isinstance(response, dict) else []
     cleaned = []
@@ -140,7 +201,7 @@ class Agents:
             "type": "trace",
             "agent": "supervisor",
             "status": "started",
-            "message": f"Scoring specialized agents for {state['tickerName']}.",
+            "message": f"Scoring specialized agents for {state['tickerName'] or 'the query'}.",
         })
         response = self.supervisor.invoke(
             {
@@ -150,9 +211,10 @@ class Agents:
 
                     Available specialized agents:
                     - NewsAgent: recent news and event summaries
-                    - FinancialStmtAgent: income statement, balance sheet, cash flow, earnings
+                    - FinancialStmtAgent: income statement, balance sheet, cash flow, earnings, and SEC filing figures such as a 10-Q or 10-K
                     - OutlookAgent: analyst recommendations, price targets, revenue/growth estimates
                     - SectorAgent: sector/industry outlook and news
+                    - GeneralAgent: vague or broad questions, including what the company does
                     """,
                 "questions": {
                     "need_news": Noul(
@@ -163,10 +225,10 @@ class Agents:
                         } # type: ignore[reportArgumentType]
                     ),
                     "need_fin_stmt": Noul(
-                        instructions="Does this query require analysis of the company's financial statements (balance sheet, cash flow, income statement, or earnings)?",
+                        instructions="Does this query require the company's financial statements or SEC filing figures (income statement, balance sheet, cash flow, earnings, 10-Q, or 10-K)?",
                         criteria={
-                            "true": "The query asks about cash position, balance sheet, profitability, earnings, or financial health metrics.",
-                            "false": "The query does not need raw financial statement data."
+                            "true": "The query asks about revenue, profit, earnings, margins, cash flow, the balance sheet, quarterly or annual results, or a 10-Q or 10-K.",
+                            "false": "The query does not need statement figures or an SEC filing."
                         } # type: ignore[reportArgumentType]
                     ),
                     "need_outlook": Noul(
@@ -182,6 +244,13 @@ class Agents:
                             "true": "The query is about the broader industry, sector trends, or competitive landscape.",
                             "false": "The query is focused on one specific company."
                         } # type: ignore[reportArgumentType]
+                    ),
+                    "need_general": Noul(
+                        instructions="Is this a vague, broad, or overview question about the company, including what the company does?",
+                        criteria={
+                            "true": "The query is vague or general, such as what the company does, what it is, an overview, or a plain explanation. Examples: 'what it does?', 'tell me about this company'.",
+                            "false": "The query specifically asks for news, financial statements, analyst outlook, sector trends, or SEC filings."
+                        } # type: ignore[reportArgumentType]
                     )
                 }
             }
@@ -190,37 +259,28 @@ class Agents:
         agents_prob = {
             name: noulResponse.noul for name, noulResponse in response.nouls.items()
         }
-        probabilities = []
-        agents_needed = []
-        for name, prob in agents_prob.items():
-            score = float(prob)
-            selected = score >= ROUTING_THRESHOLD
-            agent_name = AGENT_NAMES[name]
-            if selected:
-                agents_needed.append(agent_name)
-            probabilities.append({
-                "agent": agent_name,
-                "score": score,
-                "selected": selected,
-            })
+        agents_needed, probabilities, used_fallback = route_agents(agents_prob)
+        if used_fallback:
+            decision = "No specialist cleared the threshold. GeneralAgent will answer."
+            completed = "No specialist cleared the threshold. Selected GeneralAgent."
+        else:
+            decision = "Agent scores are in."
+            completed = "Selected " + ", ".join(agents_needed) + "."
         emit({
             "type": "trace",
             "agent": "supervisor",
             "status": "decision",
-            "message": "Agent scores are in.",
+            "message": decision,
             "threshold": ROUTING_THRESHOLD,
             "probabilities": probabilities,
             "selected": agents_needed,
+            "fallback": used_fallback,
         })
         emit({
             "type": "trace",
             "agent": "supervisor",
             "status": "completed",
-            "message": (
-                "Selected " + ", ".join(agents_needed) + "."
-                if agents_needed
-                else "No specialized agent cleared the threshold."
-            ),
+            "message": completed,
         })
         return {
             "agentsProb": agents_prob,
@@ -357,6 +417,7 @@ class Agents:
                 }
             })
         calls = []
+        freq = statement_freq(state["query"])
         for function_name, noulResponse in resp.nouls.items():
             score = float(noulResponse.noul)
             calls.append({
@@ -368,32 +429,35 @@ class Agents:
             "type": "trace",
             "agent": "FinancialStmtAgent",
             "status": "decision",
-            "message": "Statement calls scored.",
+            "message": f"Statement calls scored. Frequency: {freq}.",
             "threshold": TOOL_THRESHOLD,
             "calls": calls,
         })
+        finStmt_data = {}
         try:
             ticker = yf.Ticker(state["tickerName"])
-            finStmt_data = {}
             for call in calls:
                 function_name = call["name"]
                 # Lowered the Noul confidence, becuase sometimes for some stocks it works at 0.85 and not for others
                 if not call["selected"]:
                     continue
+                arguments = {"as_dict": True}
+                if function_name in STATEMENT_FREQ_METHODS:
+                    arguments["freq"] = freq # pyright: ignore[reportArgumentType]
                 emit({
                     "type": "trace",
                     "agent": "FinancialStmtAgent",
                     "status": "request",
-                    "message": f"Calling yfinance Ticker.{function_name}(as_dict=True).",
+                    "message": f"Calling yfinance Ticker.{function_name}({', '.join(f'{key}={value}' for key, value in arguments.items())}).",
                     "request": {
                         "ticker": state["tickerName"],
                         "method": function_name,
-                        "arguments": {"as_dict": True},
+                        "arguments": arguments,
                     },
                 })
                 if hasattr(ticker, function_name):
                     method_to_call = getattr(ticker, function_name)
-                    result = method_to_call(as_dict=True)
+                    result = method_to_call(**arguments)
                     finStmt_data[function_name] = str(result)
                     body = format_tool_result(result)
                 else:
@@ -407,29 +471,78 @@ class Agents:
                     "source": "yfinance",
                     "body": body,
                 })
+            yfinance_note = ""
+        except Exception as exc:
+            yfinance_note = f"yfinance request failed: {type(exc).__name__}: {exc}"
             emit({
                 "type": "trace",
                 "agent": "FinancialStmtAgent",
-                "status": "completed",
-                "message": (
-                    "Fetched " + ", ".join(finStmt_data) + "."
-                    if finStmt_data
-                    else "No statement call cleared the threshold."
-                ),
+                "status": "response",
+                "title": "yfinance statements",
+                "source": "yfinance",
+                "body": yfinance_note,
             })
-            return { 
-                "completedSections": [{
+
+        selected_calls = [call["name"] for call in calls if call["selected"]]
+        groups = edgar_groups(state["query"], selected_calls)
+        edgar_text = ""
+        edgar_matched = False
+        if groups:
+            emit({
+                "type": "trace",
+                "agent": "FinancialStmtAgent",
+                "status": "request",
+                "message": "Calling SEC EDGAR for the statement lines this query needs.",
+                "request": {
+                    "ticker": state["tickerName"],
+                    "source": "SEC EDGAR companyfacts",
+                    "groups": groups,
+                },
+            })
+            try:
+                edgar = fetch_statement_facts(state["tickerName"], state["query"], groups)
+                edgar_text = edgar.get("facts_text") or ""
+                edgar_matched = bool(edgar.get("matched"))
+                cache_note = " Cached companyfacts." if edgar.get("cached") else ""
+                emit({
+                    "type": "trace",
                     "agent": "FinancialStmtAgent",
-                    "probability": state["agentsProb"]["need_fin_stmt"],
-                    "raw": finStmt_data,
-                }] 
-            }
-        except Exception as exc:
+                    "status": "response",
+                    "title": "SEC EDGAR facts",
+                    "source": "edgar",
+                    "body": edgar_text or edgar.get("error") or "No EDGAR facts for the selected lines.",
+                })
+                if edgar.get("filings"):
+                    emit({
+                        "type": "trace",
+                        "agent": "FinancialStmtAgent",
+                        "status": "response",
+                        "title": "SEC EDGAR filings",
+                        "source": "sec",
+                        "filings": edgar["filings"],
+                    })
+                if edgar.get("error") and not edgar_matched:
+                    yfinance_note = yfinance_note or edgar["error"]
+                edgar_cache_note = cache_note
+            except Exception as exc:
+                edgar_cache_note = ""
+                emit({
+                    "type": "trace",
+                    "agent": "FinancialStmtAgent",
+                    "status": "response",
+                    "title": "SEC EDGAR facts",
+                    "source": "edgar",
+                    "body": f"EDGAR request failed: {type(exc).__name__}: {exc}",
+                })
+        else:
+            edgar_cache_note = ""
+
+        if not finStmt_data and not edgar_text:
             emit({
                 "type": "trace",
                 "agent": "FinancialStmtAgent",
                 "status": "error",
-                "message": f"yfinance request failed: {type(exc).__name__}: {exc}",
+                "message": yfinance_note or "No statement data was fetched.",
             })
             return {
                 "completedSections": [{
@@ -438,6 +551,39 @@ class Agents:
                     "raw": "No financial data found",
                 }]
             }
+
+        parts = []
+        if finStmt_data:
+            parts.append(
+                f"Statement frequency: {freq}. Column dates are period ends. "
+                "A fiscal quarter is the company's quarter, not necessarily the calendar quarter.\n"
+                f"{finStmt_data}"
+            )
+        if edgar_text:
+            parts.append(edgar_text)
+        fetched = list(finStmt_data)
+        if edgar_matched:
+            fetched.append("EDGAR")
+        emit({
+            "type": "trace",
+            "agent": "FinancialStmtAgent",
+            "status": "completed",
+            "message": (
+                "Fetched " + ", ".join(fetched) + "." + edgar_cache_note
+                if fetched
+                else "No statement call cleared the threshold."
+            ),
+        })
+        probability = state["agentsProb"]["need_fin_stmt"]
+        if edgar_matched:
+            probability = max(probability, 1.0)
+        return {
+            "completedSections": [{
+                "agent": "FinancialStmtAgent",
+                "probability": probability,
+                "raw": "\n\n".join(parts),
+            }]
+        }
 
     def OutlookAgent(self, state: State):
         '''
@@ -646,6 +792,120 @@ class Agents:
                 }]
             }
 
+    def GeneralAgent(self, state: State):
+        '''
+            Answer vague or broad questions, such as what the company does.
+        '''
+        emit({
+            "type": "trace",
+            "agent": "GeneralAgent",
+            "status": "started",
+            "message": f"Answering a general question about {state['tickerName']}.",
+        })
+        profile = {}
+        profile_error = ""
+        emit({
+            "type": "trace",
+            "agent": "GeneralAgent",
+            "status": "request",
+            "message": "Calling yfinance Ticker.info for the company profile.",
+            "request": {
+                "ticker": state["tickerName"],
+                "method": "info",
+                "fields": list(PROFILE_FIELDS),
+            },
+        })
+        try:
+            info = yf.Ticker(state["tickerName"]).info or {}
+            profile = {
+                field: info.get(field)
+                for field in PROFILE_FIELDS
+                if info.get(field) not in (None, "")
+            }
+            emit({
+                "type": "trace",
+                "agent": "GeneralAgent",
+                "status": "response",
+                "title": "yfinance company profile",
+                "source": "yfinance",
+                "body": format_tool_result(profile) if profile else "No company profile fields were returned.",
+            })
+        except Exception as exc:
+            profile_error = f"{type(exc).__name__}: {exc}"
+            emit({
+                "type": "trace",
+                "agent": "GeneralAgent",
+                "status": "response",
+                "title": "yfinance company profile",
+                "source": "yfinance",
+                "body": f"Profile request failed: {profile_error}",
+            })
+
+        company = profile.get("longName") or state["tickerName"]
+        request = {
+            "query": f"What does {company} ({state['tickerName']}) do? {state['query']}",
+            "topic": "general",
+            "search_depth": "fast",
+            "max_results": 5,
+        }
+        search_error = ""
+        results = []
+        emit({
+            "type": "trace",
+            "agent": "GeneralAgent",
+            "status": "request",
+            "message": "Calling Tavily for a plain-language description.",
+            "request": request,
+        })
+        try:
+            response = self.tavily.search(**request)
+            results = tavily_results(response)
+            emit({
+                "type": "trace",
+                "agent": "GeneralAgent",
+                "status": "response",
+                "title": "Tavily response",
+                "source": "tavily",
+                "results": results,
+            })
+        except Exception as exc:
+            search_error = f"{type(exc).__name__}: {exc}"
+            emit({
+                "type": "trace",
+                "agent": "GeneralAgent",
+                "status": "response",
+                "title": "Tavily response",
+                "source": "yfinance",
+                "body": f"Tavily request failed: {search_error}",
+            })
+
+        raw_parts = []
+        if profile:
+            raw_parts.append("Company profile\n" + "\n".join(
+                f"{key}: {value}" for key, value in profile.items()
+            ))
+        if results:
+            raw_parts.append("\n".join(
+                f"{item.get('title')}: {item.get('content')}" for item in results
+            ))
+        if not raw_parts:
+            raw_parts.append("No general company description found")
+        emit({
+            "type": "trace",
+            "agent": "GeneralAgent",
+            "status": "completed",
+            "message": (
+                f"Profile fields: {len(profile)}. Tavily results: {len(results)}."
+            ),
+        })
+        return {
+            "completedSections": [{
+                "agent": "GeneralAgent",
+                "probability": state["agentsProb"].get("need_general", 0),
+                "raw": "\n\n".join(raw_parts),
+            }]
+        }
+
     def Controller(self, state: State):
         '''
             Get the inputs from all the agents to generate the report.
@@ -677,15 +937,21 @@ class Agents:
         report_chunks = []
         for chunk in self.llm.stream([
             SystemMessage(content=f"""You are a senior equity research analyst.
-                Write a clear, professional investment research note.
-                Use the evidence below. Give more weight to higher-relevance sections.
-                Structure the report with short headings. Be concise and factual.
-                
-                Today's Date: {datetime.now()}
-                If the data you receive whether news or financial data and 
-                the date or year on them appears to be far-behind today's date, then acknowledge the fact gracefully.
-                Work on the evidence to provide insights but also with that acknowledge the date difference."""),
-            HumanMessage(content=f"""Ticker: {state['tickerName']}
+                Write a clear, professional investment research note that answers the user's question.
+                Use only the evidence below. Do not invent figures, fiscal years, or filing contents.
+                Give more weight to higher-relevance sections.
+
+                If the user names a quarter or year, answer that period.
+                Prefer SEC EDGAR facts labeled with that fiscal year and quarter over annual statement columns.
+                A fiscal quarter is the company's quarter. State the period-end date from the evidence.
+                Do not replace a requested quarter with a full-year table or a later fiscal year.
+                Keep year-to-date totals in a separate sentence from the three-month quarter.
+                Do not say a quarter is missing when the evidence includes it.
+                If a figure is not in the evidence, say so in one sentence. Do not tell the reader to look up a filing that is not in the evidence.
+
+                Today's date: {datetime.now()}
+                If the evidence is older than today, say so in one sentence, then answer from that evidence."""),
+            HumanMessage(content=f"""Ticker: {state['tickerName'] or 'not specified'}
                 User question: {state['query']}
 
                 Evidence from specialized agents:
@@ -727,17 +993,19 @@ class Agents:
         orchestrator.add_node("FinancialStmtAgent", self.FinancialStmtAgent)
         orchestrator.add_node("OutlookAgent", self.OutlookAgent)
         orchestrator.add_node("SectorAgent", self.SectorAgent)
+        orchestrator.add_node("GeneralAgent", self.GeneralAgent)
         orchestrator.add_node("controller", self.Controller)
 
         # Adding edges between nodes as Path in the graph
         orchestrator.add_edge(START, "supervisor")
         orchestrator.add_conditional_edges("supervisor", 
                                             self.assignAgents, 
-                                            ["NewsAgent", "FinancialStmtAgent", "OutlookAgent", "SectorAgent"])
+                                            ["NewsAgent", "FinancialStmtAgent", "OutlookAgent", "SectorAgent", "GeneralAgent"])
         orchestrator.add_edge("NewsAgent", "controller")
         orchestrator.add_edge("FinancialStmtAgent", "controller")
         orchestrator.add_edge("OutlookAgent", "controller")
         orchestrator.add_edge("SectorAgent", "controller")
+        orchestrator.add_edge("GeneralAgent", "controller")
         orchestrator.add_edge("controller", END)
         return orchestrator.compile()
  

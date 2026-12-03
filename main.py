@@ -42,30 +42,29 @@ class AnalysisRequest(BaseModel):
 async def analyze(request: AnalysisRequest):
     ticker_name = request.tickerName.strip().upper()
     query = request.query.strip()
-    if not ticker_name:
-        raise HTTPException(status_code=422, detail="Ticker symbol is required.")
     if not query:
         raise HTTPException(status_code=422, detail="Research query is required.")
 
-    try:
-        tickers = fetchTickers()
-        supported_tickers = {
-            symbol.strip().upper()
-            for symbol in tickers["Symbol"].to_list()
-            if isinstance(symbol, str)
-        }
-    except (OSError, KeyError, pl.exceptions.PolarsError) as exc:
-        logger.exception("Unable to load the supported ticker list")
-        raise HTTPException(
-            status_code=503,
-            detail="Ticker list is unavailable. Run setup_data.py to create ticker.csv.",
-        ) from exc
+    if ticker_name:
+        try:
+            tickers = fetchTickers()
+            supported_tickers = {
+                symbol.strip().upper()
+                for symbol in tickers["Symbol"].to_list()
+                if isinstance(symbol, str)
+            }
+        except (OSError, KeyError, pl.exceptions.PolarsError) as exc:
+            logger.exception("Unable to load the supported ticker list")
+            raise HTTPException(
+                status_code=503,
+                detail="Ticker list is unavailable. Run setup_data.py to create ticker.csv.",
+            ) from exc
 
-    if ticker_name not in supported_tickers:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Ticker '{ticker_name}' is not in the supported NASDAQ ticker list.",
-        )
+        if ticker_name not in supported_tickers:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Ticker '{ticker_name}' is not in the supported NASDAQ ticker list.",
+            )
 
     async def stream_report():
         selected_agents = []
