@@ -1,48 +1,51 @@
-# Multi-Agent Financial Research System with LangGraph
+# Agent Warren: Multi-Agent Research System with LangGraph
 
-Takes a company ticker + user query and produces a focused investment research report by routing to specialized agents.
+Takes a user query, with an optional company ticker, and writes an investment research note. A supervisor routes the query to specialized agents. The left side of the page is the chat. The right side is a read-only log of each agent’s tool calls.
 
 ## How it works
 
-1. **Supervisor (Jev)** – Decides which agents are needed using calibrated probabilities
-2. **Selected agents run in parallel** (LangGraph)
-3. **Controller** – One call to Gemini synthesizes all findings into a clean report
+1. **Supervisor (Jev)** scores each agent. Agents at or above 0.53 run. If none clear that bar, **GeneralAgent** answers.
+2. **Selected agents run in parallel** (LangGraph).
+3. **Controller** calls Gemini once and writes the note from the evidence those agents returned.
 
-Only the relevant agents are used, keeping it fast and cheap.
+A ticker is optional. Sector or industry questions can run without one. When a ticker is entered, it must be in the NASDAQ list in `ticker.csv`.
 
 ## Agents
 
 | Agent | What it does |
 |-------|--------------|
-| **NewsAgent** | Recent news & events (Tavily) |
-| **FinancialStmtAgent** | Income statement, balance sheet, cash flow, earnings (yfinance) |
-| **OutlookAgent** | Analyst recommendations, price targets, revenue & growth estimates (yfinance) |
-| **SectorAgent** | Sector / industry level news & outlook |
+| **NewsAgent** | Recent news and events (Tavily) |
+| **FinancialStmtAgent** | Income statement, balance sheet, cash flow, and earnings (yfinance). For statement questions it also reads SEC EDGAR company facts for the lines the query names, such as a fiscal quarter from a 10-Q. |
+| **OutlookAgent** | Analyst recommendations, price targets, and revenue and growth estimates (yfinance) |
+| **SectorAgent** | Sector and industry news (Tavily) |
+| **GeneralAgent** | Vague questions, including what a company does (yfinance profile plus Tavily) |
 
-Each sub–agent can also use Jev internally to decide which exact data points to fetch.
+Financial and outlook agents use Jev again to choose which yfinance calls to make. Those calls run only when the score is at least 0.65. A quarter in the query selects quarterly statements. Otherwise the statements are annual.
+
+EDGAR is not called on every query. It runs inside **FinancialStmtAgent** when the query needs statement figures. Repeated reads for the same company reuse a short in-memory cache.
 
 ## Example
 
 **Ticker:** `AAPL`
 
-**Query:**  `Is Apple cash-flow positive? What is the current outlook around it?`
+**Query:** `2025 Q2 results`
 
-**Jev decides:**
+**Jev selects FinancialStmtAgent.** EDGAR supplies the three-month figures for fiscal Q2 2025 from the 10-Q, plus the same quarter a year earlier. The note answers that quarter instead of substituting a later full year.
 
-- FinancialStmtAgent → 0.98
-- OutlookAgent → 0.84
-- NewsAgent → 0.19
-- SectorAgent → 0.05
+**Routing:** TypeSafe Jev
 
-Only the two high-probability agents run → final report.
+**Orchestration:** LangGraph
 
-**Routing / Decisions**: TypeSafe's Jev model
+**Report model:** Gemini 3.8 Flash
 
-**Orchestration**: LangGraph
+**Data:** SEC EDGAR company facts, yfinance, and Tavily
 
-**LLM (final report only)**: Gemini 3.8 Flash
+## Interface
 
-**Data**: yfinance + Tavily Search
+- Example prompts are shown until the first query. **Clear Chat** restores them.
+- The ticker field suggests symbols from `ticker.csv`.
+- The process panel shows the supervisor scores and the raw tool responses.
+- A finished report can be downloaded.
 
 ## Installation
 
@@ -58,15 +61,12 @@ GEMINI_API_KEY=...
 JEV_API_KEY=...
 TAVILY_API_KEY=...
 
-# Running the application
+# Create ticker.csv if it is not already present
+python setup_data.py
+
+# Run the application
 uvicorn main:app --reload
 # Then visit http://127.0.0.1:8000/
 ```
 
-## Pointers
-
-1. Need to add a fallback function if the query is not around stocks or financial topics.
-
-2. Be able to download the financial data from the website.
-
-3. Every API key used is free.
+EDGAR does not need an API key. The Gemini, Jev, and Tavily keys used here are free-tier keys.
