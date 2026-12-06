@@ -1,0 +1,36 @@
+# Non-secret settings. ExperimentFlow keeps the same split: data.yaml for the
+# run shape, .env for keys. Environment variables override these values.
+
+routing:
+  select_threshold: 0.55
+  uncertain_low: 0.35
+  lexical_weight: 0.5
+  embedding_weight: 0.5
+  embedding_confirm_min: 0.72
+  max_selected: 4
+
+memory:
+  evidence_chars: 4000
+  total_evidence_chars: 12000
+  cache_ttl_seconds: 21600
+  cache_max_entries: 64
+  cache_max_bytes: 8388608
+  followup_ttl_seconds: 1800
+
+models:
+  # Used only when GEMINI_API_KEY is set. One name, shared through ADK's registry.
+  router: gemini-2.5-flash
+  report: gemini-2.5-flash
+
+server:
+  host: 127.0.0.1
+  port: 8090
+  rate_limit_brief: 30
+  rate_limit_followup: 60
+  rate_window_seconds: 60
+  # offline: deterministic excerpts, no network. live: lazy yfinance/Tavily/EDGAR.
+  tools: offline
+
+brief:
+  # The sidebar has a symbol and no user question. This query is what we route.
+  query: "Company overview, recent news and filings, latest financial results, and analyst outlook."

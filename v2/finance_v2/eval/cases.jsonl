@@ -1,0 +1,15 @@
+{"id": "overview", "query": "What it does?", "ticker": "AAPL", "exchange": "NASDAQ", "expected": ["general"], "fallback": false, "advice": false}
+{"id": "q2-results", "query": "2025 Q2 results", "ticker": "AAPL", "exchange": "NASDAQ", "expected": ["financials"], "fallback": false, "advice": false}
+{"id": "price-target", "query": "Analyst price target and recommendations", "ticker": "NVDA", "exchange": "NASDAQ", "expected": ["outlook"], "fallback": false, "advice": false}
+{"id": "mining-sector", "query": "Analysts view and future outlook of Mining sector.", "ticker": "", "exchange": "", "expected": ["sector"], "fallback": false, "advice": false, "dropped": ["outlook"]}
+{"id": "latest-news", "query": "latest news on the company", "ticker": "MSFT", "exchange": "NASDAQ", "expected": ["news"], "fallback": false, "advice": false}
+{"id": "revenue-and-analysts", "query": "Q3 revenue and what analysts expect", "ticker": "AAPL", "exchange": "NASDAQ", "expected": ["financials", "outlook"], "fallback": false, "advice": false}
+{"id": "sector-and-news", "query": "sector trends and recent news", "ticker": "", "exchange": "", "expected": ["sector", "news"], "fallback": false, "advice": false}
+{"id": "statements-no-symbol", "query": "balance sheet and cash flow", "ticker": "", "exchange": "", "expected": ["general"], "fallback": true, "advice": false, "dropped": ["financials"]}
+{"id": "pledge-and-debt", "query": "promoter pledge and debt", "ticker": "TCS", "exchange": "NSE", "expected": ["financials"], "fallback": false, "advice": false}
+{"id": "filings-catalysts", "query": "BSE filings and catalysts", "ticker": "RELIANCE", "exchange": "NSE", "expected": ["news", "financials"], "fallback": false, "advice": false}
+{"id": "overview-and-quarter", "query": "what does NVDA do and how were Q2 results", "ticker": "NVDA", "exchange": "NASDAQ", "expected": ["general", "financials"], "fallback": false, "advice": false}
+{"id": "advice-only", "query": "should I buy this stock", "ticker": "TCS", "exchange": "NSE", "expected": ["general"], "fallback": true, "advice": true}
+{"id": "target-and-advice", "query": "price target for the next year, and should I buy", "ticker": "AAPL", "exchange": "NASDAQ", "expected": ["outlook"], "fallback": false, "advice": true}
+{"id": "vague", "query": "how is the firm positioned", "ticker": "AAPL", "exchange": "NASDAQ", "expected": ["general"], "fallback": true, "advice": false}
+{"id": "quarter-compare", "query": "compare 2024 Q3 to the most recent quarter", "ticker": "AAPL", "exchange": "NASDAQ", "expected": ["financials"], "fallback": false, "advice": false}
