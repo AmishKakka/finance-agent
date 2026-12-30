@@ -1,6 +1,10 @@
+import json
+import re
 import time
+import urllib.request
 import yfinance as yf
 import polars as pl
+from sec_edgar import USER_AGENT
 print("import successful!!!")
 
 
@@ -73,22 +77,46 @@ def download_data(stocks):
     stocksData = [i for i in data if i!=None]
     formatDatatoFile(stocksData)
 
+SEC_EXCHANGE_TICKERS_URL = "https://www.sec.gov/files/company_tickers_exchange.json"
+SUPPORTED_EXCHANGES = {"Nasdaq", "NYSE"}
+VALID_SYMBOL_RE = re.compile(r"^[A-Z]+(-[A-Z])?$")
+EXCLUDED_SUFFIXES = ("-P", "-U", "-W", "-R")
+
+
 def saveTickers():
     '''
-        Fetches the list of NASDAQ-listed companies with the ticker symbol, company name and saves to csv.
+        Fetches NASDAQ and NYSE listed companies from SEC EDGAR and saves them to ticker.csv.
     '''
-    # URLs for the NASDAQ Trader Symbol Directory files
-    # List is updated everyday.
-    nasdaq_url = "https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt"
+    request = urllib.request.Request(
+        SEC_EXCHANGE_TICKERS_URL,
+        headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        payload = json.loads(response.read().decode("utf-8"))
 
-    # Load NASDAQ-listed stocks
-    nasdaq_data = pl.read_csv(nasdaq_url, separator="|")
-    # Remove the last row (footer info)
-    nasdaq_data = nasdaq_data[:-1]
+    fields = payload.get("fields") or []
+    ticker_idx = fields.index("ticker")
+    name_idx = fields.index("name")
+    exchange_idx = fields.index("exchange")
 
-    #  Filter for companies that are not bankrupt, delisted, etc.
-    normal = nasdaq_data.filter(pl.col("Financial Status") == "N")
-    normal.select(["Symbol", "Security Name"]).write_csv("ticker.csv")
+    rows = []
+    for item in payload.get("data") or []:
+        if item[exchange_idx] not in SUPPORTED_EXCHANGES:
+            continue
+        symbol = (item[ticker_idx] or "").strip().upper()
+        name = (item[name_idx] or "").strip()
+        if not symbol or not name:
+            continue
+        if not VALID_SYMBOL_RE.match(symbol) or symbol.endswith(EXCLUDED_SUFFIXES):
+            continue
+        rows.append({"Symbol": symbol, "Security Name": name})
+
+    combined = (
+        pl.DataFrame(rows)
+        .unique(subset=["Symbol"], keep="first")
+        .sort("Symbol")
+    )
+    combined.write_csv("ticker.csv")
     return True
 
 def fetchTickers() -> pl.DataFrame:

@@ -60,10 +60,15 @@ async def analyze(request: AnalysisRequest):
                 detail="Ticker list is unavailable. Run setup_data.py to create ticker.csv.",
             ) from exc
 
+        if ticker_name not in supported_tickers and "." in ticker_name:
+            hyphen_ticker = ticker_name.replace(".", "-")
+            if hyphen_ticker in supported_tickers:
+                ticker_name = hyphen_ticker
+
         if ticker_name not in supported_tickers:
             raise HTTPException(
                 status_code=422,
-                detail=f"Ticker '{ticker_name}' is not in the supported NASDAQ ticker list.",
+                detail=f"Ticker '{ticker_name}' is not in the supported NASDAQ/NYSE ticker list.",
             )
 
     async def stream_report():
@@ -156,10 +161,25 @@ async def suggestions(q: str = ""):
         ]
         return {"status": "success", "data": data}
 
-    q_lower = q.lower()
-    filtered = tickers.filter(
-        (pl.col("Symbol").str.to_lowercase().str.contains(q_lower)) |
-        (pl.col("Security Name").str.to_lowercase().str.contains(q_lower))
+    q_lower = q.strip().lower()
+    q_hyphen = q_lower.replace(".", "-")
+    sym_lower = pl.col("Symbol").str.to_lowercase()
+    name_lower = pl.col("Security Name").str.to_lowercase()
+    filtered = (
+        tickers
+        .filter(
+            sym_lower.str.contains(q_lower, literal=True) |
+            sym_lower.str.contains(q_hyphen, literal=True) |
+            name_lower.str.contains(q_lower, literal=True)
+        )
+        .with_columns(
+            pl.when((sym_lower == q_lower) | (sym_lower == q_hyphen)).then(0)
+            .when(sym_lower.str.starts_with(q_lower) | sym_lower.str.starts_with(q_hyphen)).then(1)
+            .when(sym_lower.str.contains(q_lower, literal=True) | sym_lower.str.contains(q_hyphen, literal=True)).then(2)
+            .otherwise(3)
+            .alias("_rank")
+        )
+        .sort(["_rank", "Symbol"])
     )
 
     data = [

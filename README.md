@@ -8,7 +8,7 @@ Takes a user query, with an optional company ticker, and writes an investment re
 2. **Selected agents run in parallel** (LangGraph).
 3. **Controller** calls Gemini once and writes the note from the evidence those agents returned.
 
-A ticker is optional. Sector or industry questions can run without one. When a ticker is entered, it must be in the NASDAQ list in `ticker.csv`.
+A ticker is optional. Sector or industry questions can run without one. When a ticker is entered, it must be in the NASDAQ or NYSE list in `ticker.csv`.
 
 ## Agents
 

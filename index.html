@@ -6,7 +6,7 @@
     <title>Agent Warren</title>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
     <script id="tailwind-config">
         tailwind.config = {
@@ -121,22 +121,148 @@
         .scrollbar-hide::-webkit-scrollbar { display: none; }
         .scrollbar-hide { -ms-overflow-style: none; }
         
-        .markdown-container h1, .markdown-container h2, .markdown-container h3 {
-            color: inherit;
-            font-weight: 500;
-            letter-spacing: -0.025em;
-            margin-top: 1.5em;
-            margin-bottom: 0.75em;
+        .markdown-container {
+            font-weight: 400;
+            line-height: 1.7;
+            overflow-wrap: break-word;
         }
-        .markdown-container h1 { font-size: 1.5rem; }
-        .markdown-container h2 { font-size: 1.25rem; }
-        .markdown-container h3 { font-size: 1.125rem; }
-        .markdown-container p { margin-bottom: 1rem; }
-        .markdown-container ul { list-style-type: disc; margin-left: 1.5rem; margin-bottom: 1rem; }
-        .markdown-container ol { list-style-type: decimal; margin-left: 1.5rem; margin-bottom: 1rem; }
-        .markdown-container li { margin-bottom: 0.5rem; }
-        .markdown-container strong { color: inherit; font-weight: 500; }
-        .markdown-container a { color: #00113a; text-decoration: underline; }
+        .markdown-container > *:first-child { margin-top: 0; }
+        .markdown-container > *:last-child { margin-bottom: 0; }
+
+        .markdown-container h1,
+        .markdown-container h2,
+        .markdown-container h3,
+        .markdown-container h4 {
+            color: #00113a;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            line-height: 1.3;
+            margin-top: 1.5rem;
+            margin-bottom: 0.65rem;
+        }
+        .markdown-container h1 {
+            font-size: 1.45rem;
+            padding-bottom: 0.45rem;
+            border-bottom: 1px solid #e4e2e1;
+        }
+        .markdown-container h2 {
+            font-size: 1.2rem;
+            padding-bottom: 0.3rem;
+            border-bottom: 1px solid #f0eded;
+        }
+        .markdown-container h3 { font-size: 1.05rem; font-weight: 600; }
+        .markdown-container h4 { font-size: 0.95rem; font-weight: 600; }
+
+        .markdown-container p {
+            margin-top: 0;
+            margin-bottom: 0.9rem;
+        }
+
+        .markdown-container ul,
+        .markdown-container ol {
+            padding-left: 1.5rem;
+            margin-top: 0.25rem;
+            margin-bottom: 1rem;
+        }
+        .markdown-container ul { list-style-type: disc; }
+        .markdown-container ul ul { list-style-type: circle; margin-top: 0.35rem; margin-bottom: 0.35rem; }
+        .markdown-container ul ul ul { list-style-type: square; }
+        .markdown-container ol { list-style-type: decimal; }
+        .markdown-container ol ol { list-style-type: lower-alpha; margin-top: 0.35rem; margin-bottom: 0.35rem; }
+        .markdown-container li {
+            margin-bottom: 0.45rem;
+            padding-left: 0.2rem;
+        }
+        .markdown-container li > p { margin-bottom: 0.35rem; }
+        .markdown-container li > p:last-child { margin-bottom: 0; }
+
+        .markdown-container strong,
+        .markdown-container b {
+            color: #00113a;
+            font-weight: 600;
+        }
+        .markdown-container em { font-style: italic; }
+        .markdown-container a {
+            color: #002366;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        .markdown-container a:hover { color: #00113a; }
+
+        .markdown-container hr {
+            border: 0;
+            border-top: 1px solid #e4e2e1;
+            margin: 1.5rem 0;
+        }
+
+        .markdown-container blockquote {
+            border-left: 3px solid #00113a;
+            background-color: #f6f3f2;
+            color: #444650;
+            padding: 0.75rem 1rem;
+            margin: 1rem 0;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+        .markdown-container blockquote p:last-child { margin-bottom: 0; }
+
+        .markdown-container code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.875em;
+            background-color: #f0eded;
+            color: #00113a;
+            padding: 0.15rem 0.35rem;
+            border-radius: 0.25rem;
+        }
+        .markdown-container pre {
+            background-color: #f6f3f2;
+            border: 1px solid #e4e2e1;
+            border-radius: 0.5rem;
+            padding: 0.85rem 1rem;
+            overflow-x: auto;
+            margin: 1rem 0;
+        }
+        .markdown-container pre code {
+            background: transparent;
+            padding: 0;
+            font-size: 0.85rem;
+        }
+
+        .markdown-container .table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            margin: 1rem 0 1.25rem;
+            border: 1px solid #e4e2e1;
+            border-radius: 0.5rem;
+        }
+        .markdown-container table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.925rem;
+            line-height: 1.5;
+            font-variant-numeric: tabular-nums;
+        }
+        .markdown-container thead {
+            background-color: #f6f3f2;
+        }
+        .markdown-container th {
+            text-align: left;
+            font-weight: 600;
+            color: #00113a;
+            padding: 0.65rem 0.85rem;
+            border-bottom: 1px solid #d5d6e0;
+            white-space: nowrap;
+        }
+        .markdown-container td {
+            padding: 0.6rem 0.85rem;
+            border-bottom: 1px solid #efeeee;
+            vertical-align: top;
+        }
+        .markdown-container tbody tr:nth-child(even) {
+            background-color: #fbf9f8;
+        }
+        .markdown-container tbody tr:last-child td {
+            border-bottom: 0;
+        }
 
         .chat-box-user,
         .chat-box-report {
@@ -627,6 +753,24 @@
             scrollToBottom();
         }
 
+        function renderMarkdown(markdownText) {
+            const html = marked.parse(markdownText, { gfm: true, breaks: true });
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = html;
+            wrapper.querySelectorAll('table').forEach((table) => {
+                if (table.parentElement?.classList.contains('table-wrap')) return;
+                const scrollWrap = document.createElement('div');
+                scrollWrap.className = 'table-wrap';
+                table.parentNode.insertBefore(scrollWrap, table);
+                scrollWrap.appendChild(table);
+            });
+            wrapper.querySelectorAll('a').forEach((link) => {
+                link.setAttribute('target', '_blank');
+                link.setAttribute('rel', 'noopener noreferrer');
+            });
+            return wrapper.innerHTML;
+        }
+
         function appendLoadingMessage() {
             const messageId = 'msg-' + Date.now();
             const contentId = 'content-' + messageId;
@@ -639,7 +783,7 @@
                         <h4 class="text-base font-medium leading-relaxed text-primary">Analysis Report</h4>
                         <span id="${timeId}" class="text-base font-medium leading-relaxed text-primary">${timeString} • Processing...</span>
                     </div>
-                    <div class="chat-box-report w-full break-words rounded-xl px-5 py-4 text-base font-medium leading-relaxed markdown-container" id="${contentId}">
+                    <div class="chat-box-report w-full break-words rounded-xl px-5 py-4 text-base font-normal leading-relaxed markdown-container" id="${contentId}">
                         <p class="font-medium">Gathering data from specialized agents...</p>
                     </div>
                     <div id="agents-${messageId}" class="text-base font-medium leading-relaxed text-primary" aria-live="polite">
@@ -774,7 +918,7 @@
                         if (message.type === 'token') {
                             reportText += message.content;
                             run.reportText = reportText;
-                            contentContainer.innerHTML = marked.parse(reportText);
+                            contentContainer.innerHTML = renderMarkdown(reportText);
                             scrollToBottom();
                         } else if (message.type === 'trace') {
                             handleTrace(message, agentsContainer);

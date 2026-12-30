@@ -950,7 +950,14 @@ class Agents:
                 If a figure is not in the evidence, say so in one sentence. Do not tell the reader to look up a filing that is not in the evidence.
 
                 Today's date: {datetime.now()}
-                If the evidence is older than today, say so in one sentence, then answer from that evidence."""),
+                If the evidence is older than today, say so in one sentence, then answer from that evidence.
+
+                Format the report in clean GitHub-Flavored Markdown:
+                - Start with a clear title (#) and a concise executive summary paragraph.
+                - Organize sections with clear headings (## and ###).
+                - Use Markdown tables whenever presenting financial statement metrics, period-over-period comparisons, analyst price targets, or consensus estimates.
+                - Use bullet points for key takeaways, recent catalysts, and risks, and short paragraphs for narrative explanation.
+                - Use **bold** sparingly for key figures and labels."""),
             HumanMessage(content=f"""Ticker: {state['tickerName'] or 'not specified'}
                 User question: {state['query']}
 
